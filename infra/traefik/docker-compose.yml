@@ -1,0 +1,51 @@
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: prview-socket-proxy
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      INFO: 1
+      PING: 1
+      POST: 0
+    networks:
+      - socket-net
+
+  traefik:
+    image: traefik:v3
+    container_name: prview-traefik
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    ports:
+      - "80:80"
+      - "127.0.0.1:5000:8080"
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./logs:/var/log/traefik
+    networks:
+      - socket-net
+      - proxy-net
+
+  prview-state-db:
+    image: mongo:7
+    container_name: prview-state-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - prview_state_data:/data/db
+    networks:
+      - proxy-net
+
+volumes:
+  prview_state_data:
+
+networks:
+  proxy-net:
+    external: true
+  socket-net:
+    external: true

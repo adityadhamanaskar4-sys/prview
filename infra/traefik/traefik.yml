@@ -1,0 +1,17 @@
+entryPoints:
+  web:
+    address: ":80"
+
+providers:
+  docker:
+    endpoint: "tcp://socket-proxy:2375"
+    exposedByDefault: false
+    network: proxy-net
+
+accessLog:
+  filePath: "/var/log/traefik/access.log"
+  format: json
+
+# Local development dashboard on :8080 (disable in production)
+api:
+  insecure: true
