@@ -1,10 +1,32 @@
 import path from 'node:path';
 import { loadPreviewConfig } from '../core/config.js';
 import { generatePrCompose } from '../core/composeGen.js';
-import { checkMemoryHeadroom, runCompose, runHook } from '../core/dockerRunner.js';
+import {
+  checkMemoryHeadroom,
+  getComposeRamUsageMb,
+  runCompose,
+  runHook,
+} from '../core/dockerRunner.js';
 import { pollHealthcheck } from '../core/healthpoller.js';
+import { upsertPrComment } from '../core/githubBot.js';
 import { Preview } from '../models/Preview.js';
 import { connectDB, disconnectDB } from '../core/db.js';
+
+async function notifyGithub(options, deploymentData) {
+  const token = process.env.GITHUB_TOKEN;
+  const repoSlug = options.repo || process.env.GITHUB_REPOSITORY;
+  if (!options.notify || !token || !repoSlug || !repoSlug.includes('/')) {
+    return;
+  }
+  const [owner, repo] = repoSlug.split('/');
+  await upsertPrComment({
+    token,
+    owner,
+    repo,
+    prNumber: Number(options.pr),
+    deploymentData,
+  });
+}
 
 export async function deployCommand(options) {
   const prNumber = Number(options.pr);
@@ -20,9 +42,9 @@ export async function deployCommand(options) {
   await connectDB();
 
   try {
-    // 1. Load config & check memory headroom
+    // 1. Load config & check memory headroom (warn by default; block with --strict-memory)
     const config = loadPreviewConfig(repoDir);
-    checkMemoryHeadroom({ block: true });
+    checkMemoryHeadroom({ block: Boolean(options.strictMemory) });
 
     const projectName = config.project;
     const repo = options.repo || process.env.GITHUB_REPOSITORY || projectName;
@@ -88,7 +110,15 @@ export async function deployCommand(options) {
       await runHook(config.hooks.post_deploy, composeProject, repoDir);
     }
 
-    // 7. Mark RUNNING and set TTL expiration
+    // 7. Measure container RAM usage (best-effort)
+    let ramUsageMb = 0;
+    try {
+      ramUsageMb = await getComposeRamUsageMb(composeProject);
+    } catch {
+      ramUsageMb = 0;
+    }
+
+    // 8. Mark RUNNING and set TTL expiration
     const now = new Date();
     const maxTtlHours = config.lifecycle?.max_ttl_hours ?? 72;
     const ttlExpiresAt = new Date(now.getTime() + maxTtlHours * 60 * 60 * 1000);
@@ -97,12 +127,20 @@ export async function deployCommand(options) {
       $set: {
         status: 'RUNNING',
         url: previewUrl,
+        ramUsageMb,
         lastAccessedAt: now,
         ttlExpiresAt,
       },
     });
 
-    console.log(`Preview PR #${prNumber} is RUNNING at ${previewUrl}`);
+    await notifyGithub(options, {
+      status: 'Healthy',
+      previewUrl,
+      commitSha,
+      ramUsage: `${ramUsageMb} MiB`,
+    });
+
+    console.log(`Preview PR #${prNumber} is RUNNING at ${previewUrl} (${ramUsageMb} MiB)`);
   } catch (error) {
     console.error(`Deploy failed for PR #${prNumber}:`, error.message);
 
@@ -111,6 +149,10 @@ export async function deployCommand(options) {
         $set: { status: 'FAILED' },
       });
     }
+    await notifyGithub(options, {
+      status: 'Failed',
+      commitSha,
+    }).catch(() => {});
     throw error;
   } finally {
     await disconnectDB();

@@ -1,0 +1,64 @@
+name: 'prview Preview Deployments'
+description: 'Deploy and manage isolated PR preview environments using prview'
+
+inputs:
+  github-token:
+    description: 'GitHub token for posting and updating sticky PR comments'
+    required: true
+  domain:
+    description: 'Optional custom domain or wildcard DNS service (e.g. preview.yourdomain.com or sslip.io)'
+    required: false
+    default: ''
+  working-directory:
+    description: 'Working directory where prview commands should run'
+    required: false
+    default: '.'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Fork Security Guardrail
+      id: guardrail
+      shell: bash
+      env:
+        IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        HAS_SAFE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'safe-to-preview') }}
+      run: |
+        if [[ "$IS_FORK" == "true" && "$HAS_SAFE_LABEL" != "true" ]]; then
+          echo "::warning::Fork PR detected without the 'safe-to-preview' label. Skipping preview deployment to protect host secrets."
+          echo "allow=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "allow=true" >> "$GITHUB_OUTPUT"
+
+    - name: Handle PR Closed (Destroy Preview)
+      if: steps.guardrail.outputs.allow == 'true' && github.event.action == 'closed'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUM: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+      run: |
+        prview destroy --pr "$PR_NUM" --repo "$REPO" --notify
+
+    - name: Handle PR Open / Sync / Reopen (Deploy Preview)
+      if: steps.guardrail.outputs.allow == 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened')
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUM: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha }}
+        BRANCH: ${{ github.head_ref }}
+        REPO: ${{ github.repository }}
+        DOMAIN: ${{ inputs.domain }}
+      run: |
+        prview comment --pr "$PR_NUM" --repo "$REPO" --status "Building..." --sha "$SHA"
+
+        DEPLOY_ARGS=(--pr "$PR_NUM" --sha "$SHA" --branch "$BRANCH" --repo "$REPO" --notify)
+        if [[ -n "$DOMAIN" ]]; then
+          DEPLOY_ARGS+=(--domain "$DOMAIN")
+        fi
+
+        prview deploy "${DEPLOY_ARGS[@]}"

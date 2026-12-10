@@ -1,5 +1,8 @@
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const DEFAULT_MEMORY_THRESHOLD = 0.85; // 85%
 
@@ -100,4 +103,73 @@ export function runHook(commandTemplate, composeProject, cwd) {
       }
     });
   });
+}
+
+/**
+ * Parse a single `docker stats` MemUsage string (e.g. "123.4MiB / 7.65GiB") into MiB.
+ * @param {string} memUsageStr
+ * @returns {number}
+ */
+export function parseMemUsageToMb(memUsageStr) {
+  if (!memUsageStr || typeof memUsageStr !== 'string') return 0;
+  const usedPart = memUsageStr.split('/')[0].trim();
+  const match = usedPart.match(/^([\d.]+)\s*(B|KiB|KB|MiB|MB|GiB|GB)$/i);
+  if (!match) return 0;
+
+  const value = Number(match[1]);
+  const unit = match[2].toLowerCase();
+
+  switch (unit) {
+    case 'b':
+      return value / (1024 * 1024);
+    case 'kib':
+    case 'kb':
+      return value / 1024;
+    case 'mib':
+    case 'mb':
+      return value;
+    case 'gib':
+    case 'gb':
+      return value * 1024;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Measure total live RAM usage (in MiB) across all containers in a Compose project.
+ * @param {string} composeProject
+ * @returns {Promise<number>}
+ */
+export async function getComposeRamUsageMb(composeProject) {
+  const { stdout: psOut } = await execFileAsync('docker', [
+    'ps',
+    '-q',
+    '--filter',
+    `label=com.docker.compose.project=${composeProject}`,
+  ]);
+
+  const containerIds = psOut
+    .split(/\r?\n/)
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  if (containerIds.length === 0) {
+    return 0;
+  }
+
+  const { stdout: statsOut } = await execFileAsync('docker', [
+    'stats',
+    '--no-stream',
+    '--format',
+    '{{.MemUsage}}',
+    ...containerIds,
+  ]);
+
+  const totalMb = statsOut
+    .split(/\r?\n/)
+    .map((line) => parseMemUsageToMb(line.trim()))
+    .reduce((sum, mb) => sum + mb, 0);
+
+  return Math.round(totalMb * 10) / 10;
 }

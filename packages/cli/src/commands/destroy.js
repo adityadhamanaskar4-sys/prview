@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { loadPreviewConfig } from '../core/config.js';
 import { runCompose } from '../core/dockerRunner.js';
+import { upsertPrComment } from '../core/githubBot.js';
 import { Preview } from '../models/Preview.js';
 import { connectDB, disconnectDB } from '../core/db.js';
 
@@ -53,6 +54,23 @@ export async function destroyCommand(options) {
         $set: { status: 'DESTROYED' },
       }
     );
+
+    const token = process.env.GITHUB_TOKEN;
+    const repoSlug = options.repo || process.env.GITHUB_REPOSITORY || preview?.repo;
+    if (options.notify && token && repoSlug && repoSlug.includes('/')) {
+      const [owner, repo] = repoSlug.split('/');
+      await upsertPrComment({
+        token,
+        owner,
+        repo,
+        prNumber,
+        deploymentData: {
+          status: 'Destroyed',
+          previewUrl: preview?.url,
+          commitSha: preview?.commitSha,
+        },
+      });
+    }
 
     console.log(`Preview PR #${prNumber} marked as DESTROYED.`);
   } finally {

@@ -6,6 +6,7 @@ import { generatePrCompose } from '../src/core/composeGen.js';
 import { deployCommand } from '../src/commands/deploy.js';
 import { destroyCommand } from '../src/commands/destroy.js';
 import { lsCommand } from '../src/commands/ls.js';
+import { commentCommand } from '../src/commands/comment.js';
 
 const program = new Command();
 
@@ -43,6 +44,8 @@ program
   .option('--dir <path>', 'Repository root directory', process.cwd())
   .option('--domain <domain>', 'Override preview base domain')
   .option('--timeout-sec <seconds>', 'Healthcheck timeout in seconds', '60')
+  .option('--strict-memory', 'Block deployment if host memory usage exceeds 85%', false)
+  .option('--notify', 'Update sticky GitHub PR comment (requires GITHUB_TOKEN)', false)
   .action(async (opts) => {
     await deployCommand(opts);
   });
@@ -52,8 +55,24 @@ program
   .description('Tear down a PR preview stack and mark it DESTROYED')
   .requiredOption('--pr <number>', 'Pull Request number')
   .option('--dir <path>', 'Repository root directory', process.cwd())
+  .option('--repo <repo>', 'Repository slug (owner/name)')
+  .option('--notify', 'Update sticky GitHub PR comment (requires GITHUB_TOKEN)', false)
   .action(async (opts) => {
     await destroyCommand(opts);
+  });
+
+program
+  .command('comment')
+  .description('Create or update the sticky PR preview status comment on GitHub')
+  .requiredOption('--pr <number>', 'Pull Request number')
+  .requiredOption('--status <status>', 'Status: Building..., Healthy, Sleeping, Destroyed, Failed')
+  .option('--repo <repo>', 'Repository slug (owner/name)')
+  .option('--url <url>', 'Preview URL')
+  .option('--sha <sha>', 'Git commit SHA')
+  .option('--ram <mb>', 'Container RAM usage in MiB')
+  .option('--token <token>', 'GitHub token (defaults to GITHUB_TOKEN env var)')
+  .action(async (opts) => {
+    await commentCommand(opts);
   });
 
 program

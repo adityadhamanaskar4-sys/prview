@@ -21,20 +21,20 @@ export const PreviewConfigSchema = z.object({
       max_ttl_hours: z.number().int().positive().default(72),
       memory_limit: z.string().min(1).default('1024m'),
     })
-    .default({}),
+    .prefault({}),
 
   security: z
     .object({
       auth_mode: z.enum(['none', 'basic']).default('none'),
       require_label_for_forks: z.string().min(1).default('safe-to-preview'),
     })
-    .default({}),
+    .prefault({}),
 
   hooks: z
     .object({
       post_deploy: z.string().optional(),
     })
-    .default({}),
+    .prefault({}),
 });
 
 /**
