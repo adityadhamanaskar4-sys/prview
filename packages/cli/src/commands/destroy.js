@@ -28,10 +28,8 @@ export async function destroyCommand(options) {
       .then(() => true)
       .catch(() => false);
 
-    if (fileExists) {
-      console.log(`Tearing down ${composeProject}...`);
-      await runCompose(
-        [
+    const composeArgs = fileExists
+      ? [
           '--project-directory',
           repoDir,
           '-p',
@@ -41,12 +39,11 @@ export async function destroyCommand(options) {
           'down',
           '-v',
           '--remove-orphans',
-        ],
-        repoDir
-      );
-    } else {
-      console.warn(`Compose file not found at ${generatedFile}, skipping docker teardown.`);
-    }
+        ]
+      : ['-p', composeProject, 'down', '-v', '--remove-orphans'];
+
+    console.log(`Tearing down ${composeProject}...`);
+    await runCompose(composeArgs, repoDir);
 
     await Preview.findOneAndUpdate(
       { project: projectName, prNumber },
