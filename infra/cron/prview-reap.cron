@@ -1,0 +1,1 @@
+*/5 * * * * prview reap --log-path ~/projects/prview/infra/traefik/logs/access.log

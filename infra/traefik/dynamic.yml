@@ -1,0 +1,14 @@
+http:
+  routers:
+    prview-wake-fallback:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - web
+      priority: 1
+      service: prview-wake-proxy
+
+  services:
+    prview-wake-proxy:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3001"

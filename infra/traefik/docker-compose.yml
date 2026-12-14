@@ -25,7 +25,10 @@ services:
       - "127.0.0.1:5000:8080"
     volumes:
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
       - ./logs:/var/log/traefik
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - socket-net
       - proxy-net

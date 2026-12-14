@@ -7,6 +7,9 @@ providers:
     endpoint: "tcp://socket-proxy:2375"
     exposedByDefault: false
     network: proxy-net
+  file:
+    filename: "/etc/traefik/dynamic.yml"
+    watch: true
 
 accessLog:
   filePath: "/var/log/traefik/access.log"

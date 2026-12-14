@@ -7,6 +7,9 @@ import { deployCommand } from '../src/commands/deploy.js';
 import { destroyCommand } from '../src/commands/destroy.js';
 import { lsCommand } from '../src/commands/ls.js';
 import { commentCommand } from '../src/commands/comment.js';
+import { reapCommand } from '../src/commands/reap.js';
+import { serveCommand } from '../src/commands/serve.js';
+import { DEFAULT_ACCESS_LOG, DEFAULT_IDLE_MINUTES } from '../src/core/reaper.js';
 
 const program = new Command();
 
@@ -81,6 +84,25 @@ program
   .option('--all', 'Include DESTROYED previews')
   .action(async (opts) => {
     await lsCommand(opts);
+  });
+
+program
+  .command('reap')
+  .description('Sleep idle previews and destroy expired or closed-PR previews')
+  .option('--log-path <path>', 'Traefik JSON access log path', DEFAULT_ACCESS_LOG)
+  .option('--idle-minutes <minutes>', 'Idle time before stopping a running preview', String(DEFAULT_IDLE_MINUTES))
+  .option('--dry-run', 'Report actions without changing previews or containers', false)
+  .action(async (opts) => {
+    await reapCommand(opts);
+  });
+
+program
+  .command('serve')
+  .description('Start the wake-on-request proxy and dashboard REST API')
+  .option('--port <port>', 'Port to listen on', '3001')
+  .option('--healthcheck-path <path>', 'Healthcheck path to poll when waking previews', '/healthz')
+  .action(async (opts) => {
+    await serveCommand(opts);
   });
 
 program.parseAsync(process.argv).catch((err) => {

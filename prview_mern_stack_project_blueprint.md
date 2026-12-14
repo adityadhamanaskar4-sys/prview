@@ -193,8 +193,8 @@ hooks:
   1. Implement `prview reap`:
      * Parses Traefik's `/var/log/traefik/access.log` to update `lastAccessedAt` in MongoDB for each `pr-<num>` host.
      * Stops (`docker compose -p pr-<num> stop`) any `RUNNING` stack idle longer than `idle_sleep_minutes`, updating MongoDB status to `SLEEPING`.
-     * Queries GitHub API for closed PRs or stacks exceeding `max_ttl_hours` and triggers `prview destroy`.
-  2. Schedule `prview reap` every 5 minutes via `node-cron` or a Linux `systemd` timer.
+     * `prview reap` destroys `RUNNING` or `SLEEPING` stacks past `ttlExpiresAt`; when `GITHUB_TOKEN` is set, it also checks each active PR and destroys stacks whose PR is closed. Teardown runs `docker compose -p <composeProject> down -v --remove-orphans` and marks the preview `DESTROYED`.
+  2. Install `infra/cron/prview-reap.cron` in the host user's crontab to run `prview reap` every 5 minutes.
 
 ### Day 7: Wake-on-Request Proxy, React Status Board & `v0.1.0` Release (4 Hours)
 * **Goal:** Seamlessly wake sleeping previews on browser visit, ship the React observability dashboard, and tag `v0.1.0`.
