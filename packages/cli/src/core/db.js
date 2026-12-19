@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27018/prview';
+const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/prview';
 
 /**
  * Connect to the PRView MongoDB state database.

@@ -16,7 +16,7 @@ docker compose up -d
 ## Start control service
 
 ```bash
-export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27018/prview?authSource=admin'
+export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27017/prview?authSource=admin'
 export PRVIEW_ADMIN_TOKEN='<random-token>'
 export PRVIEW_ALLOWED_ORIGINS='http://127.0.0.1:5173'
 

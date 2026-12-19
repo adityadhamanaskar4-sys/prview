@@ -87,7 +87,7 @@ npm link
 Set the authenticated MongoDB URI for CLI commands:
 
 ```bash
-export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27018/prview?authSource=admin'
+export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27017/prview?authSource=admin'
 ```
 
 Start the control API on a private interface:

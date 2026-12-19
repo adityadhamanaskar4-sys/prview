@@ -99,7 +99,7 @@ The CLI must use an authenticated MongoDB URI when the infrastructure Compose
 file is used:
 
 ```bash
-export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27018/prview?authSource=admin'
+export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27017/prview?authSource=admin'
 ```
 
 For trusted repositories only, enable `security.allow_post_deploy_hooks` and
