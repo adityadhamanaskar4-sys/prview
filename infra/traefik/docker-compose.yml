@@ -56,4 +56,3 @@ networks:
     external: true
   state-net:
     name: prview-state-net
-    internal: true
