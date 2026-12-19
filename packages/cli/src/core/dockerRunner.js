@@ -6,6 +6,21 @@ const execFileAsync = promisify(execFile);
 
 const DEFAULT_MEMORY_THRESHOLD = 0.85; // 85%
 
+export function getSafeChildEnv() {
+  const safeEnv = { ...process.env };
+  for (const name of [
+    'GITHUB_TOKEN',
+    'GH_TOKEN',
+    'GITHUB_OAUTH_TOKEN',
+    'ACTIONS_RUNTIME_TOKEN',
+    'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+    'ACTIONS_ID_TOKEN_REQUEST_URL',
+  ]) {
+    delete safeEnv[name];
+  }
+  return safeEnv;
+}
+
 /*
  * Checks current host memory usage and warns or throws if it exceeds the threshold.
  *
@@ -51,6 +66,7 @@ export function runCompose(args, cwd) {
     const child = spawn('docker', ['compose', ...args], {
       cwd,
       stdio: 'inherit',
+      env: getSafeChildEnv(),
     });
 
     child.on('error', (err) => {
@@ -89,6 +105,7 @@ export function runHook(commandTemplate, composeProject, cwd) {
       cwd,
       stdio: 'inherit',
       shell: true,
+      env: getSafeChildEnv(),
     });
 
     child.on('error', (err) => {

@@ -49,6 +49,7 @@ program
   .option('--timeout-sec <seconds>', 'Healthcheck timeout in seconds', '60')
   .option('--strict-memory', 'Block deployment if host memory usage exceeds 85%', false)
   .option('--notify', 'Update sticky GitHub PR comment (requires GITHUB_TOKEN)', false)
+  .option('--allow-hooks', 'Allow the repository post_deploy shell hook (trusted repositories only)', false)
   .action(async (opts) => {
     await deployCommand(opts);
   });
@@ -100,6 +101,7 @@ program
   .command('serve')
   .description('Start the wake-on-request proxy and dashboard REST API')
   .option('--port <port>', 'Port to listen on', '3001')
+  .option('--bind <host>', 'Host/interface to bind (use a private interface on build servers)')
   .option('--healthcheck-path <path>', 'Healthcheck path to poll when waking previews', '/healthz')
   .action(async (opts) => {
     await serveCommand(opts);

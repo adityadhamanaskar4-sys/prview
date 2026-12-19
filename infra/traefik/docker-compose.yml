@@ -1,6 +1,6 @@
 services:
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:latest
+    image: tecnativa/docker-socket-proxy:0.1.2
     container_name: prview-socket-proxy
     restart: unless-stopped
     volumes:
@@ -22,7 +22,6 @@ services:
       - socket-proxy
     ports:
       - "80:80"
-      - "127.0.0.1:5000:8080"
     volumes:
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
@@ -39,10 +38,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${PRVIEW_MONGO_ROOT_USERNAME:?Set PRVIEW_MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${PRVIEW_MONGO_ROOT_PASSWORD:?Set PRVIEW_MONGO_ROOT_PASSWORD}
     volumes:
       - prview_state_data:/data/db
     networks:
-      - proxy-net
+      - state-net
 
 volumes:
   prview_state_data:
@@ -52,3 +54,6 @@ networks:
     external: true
   socket-net:
     external: true
+  state-net:
+    name: prview-state-net
+    internal: true

@@ -17,4 +17,5 @@ accessLog:
 
 # Local development dashboard on :8080 (disable in production)
 api:
-  insecure: true
+  dashboard: false
+  insecure: false

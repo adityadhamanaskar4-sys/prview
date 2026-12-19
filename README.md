@@ -27,6 +27,9 @@ Developer GitHub PR ──► action/action.yml (self-hosted runner)
 docker network create proxy-net
 docker network create --internal socket-net
 cd infra/traefik
+\# Set these in the build-server service environment, not in the repository.
+export PRVIEW_MONGO_ROOT_USERNAME=prview_admin
+export PRVIEW_MONGO_ROOT_PASSWORD='<strong-random-password>'
 docker compose up -d
 ```
 
@@ -53,6 +56,10 @@ lifecycle:
   max_ttl_hours: 72
   memory_limit: "1024m"
 
+security:
+  # Keep false for untrusted PRs. Enabling this permits the repository shell hook.
+  allow_post_deploy_hooks: false
+
 hooks:
   post_deploy: "docker compose -p {{project}} exec -T server npm run db:seed"
 ```
@@ -69,7 +76,7 @@ prview ls
 prview reap --log-path infra/traefik/logs/access.log
 
 # Start the wake-on-request proxy & dashboard REST API (port 3001)
-prview serve --port 3001
+PRVIEW_ADMIN_TOKEN="change-this" prview serve --port 3001 --bind <private-host-ip>
 
 # Tear down a preview
 prview destroy --pr 42 --dir /path/to/repo
@@ -82,7 +89,33 @@ npm install
 npm run dev
 ```
 
+The serve command requires `PRVIEW_ADMIN_TOKEN`. The dashboard sends this token
+as a bearer token; it is kept in the browser session only. Set
+`PRVIEW_ALLOWED_ORIGINS` to the dashboard origin when the dashboard is hosted
+separately. On build servers, restrict port 3001 to a private/VPN interface or
+use an SSH tunnel. Do not expose it directly to the Internet.
+
+The CLI must use an authenticated MongoDB URI when the infrastructure Compose
+file is used:
+
+```bash
+export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27018/prview?authSource=admin'
+```
+
+For trusted repositories only, enable `security.allow_post_deploy_hooks` and
+pass `--allow-hooks` to `prview deploy`. Hooks are disabled by default because
+they execute repository-controlled shell commands.
+
 ## Tests
 ```bash
 npm --prefix packages/cli test
 ```
+
+## Documentation
+
+- [Project guide](docs/PRVIEW_GUIDE.md)
+- [Security guide](docs/SECURITY.md)
+- [Operations runbook](docs/OPERATIONS.md)
+- [Sample preview.yaml](examples/preview.yaml)
+- [Sample GitHub workflow](examples/prview.yaml)
+- [PDF documentation](output/pdf/PRView-Project-Guide.pdf)

@@ -78,6 +78,7 @@ test('wakeProxy serves API, wakes SLEEPING previews, and destroys previews', asy
 
   const app = createWakeProxyApp({
     Preview,
+    requireAdminAuth: false,
     startProject: async (project) => { started.push(project); },
     destroyProject: async (project) => { destroyed.push(project); },
     pollHealth: async () => ({ status: 200, attempts: 1 }),

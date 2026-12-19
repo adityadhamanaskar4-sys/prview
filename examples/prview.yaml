@@ -1,0 +1,22 @@
+name: PRView Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    # Use a dedicated self-hosted build VM with Docker and PRView installed.
+    runs-on: [self-hosted, prview]
+    steps:
+      - name: Run PRView
+        # Replace with the published/ref you use for this PRView action.
+        uses: your-org/prview/action@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: .
+          domain: preview.example.com

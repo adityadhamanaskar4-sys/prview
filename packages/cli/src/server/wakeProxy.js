@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pollHealthcheck } from '../core/healthpoller.js';
@@ -27,6 +28,14 @@ export async function startComposeProject(project) {
 }
 
 function renderStatusPage({ title, message, refreshSeconds }) {
+  const escapeHtml = (value) => String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+  title = escapeHtml(title);
+  message = escapeHtml(message);
   const meta = refreshSeconds
     ? `<meta http-equiv="refresh" content="${refreshSeconds}">`
     : '';
@@ -62,18 +71,45 @@ export function createWakeProxyApp({
   destroyProject = destroyComposeProject,
   pollHealth = pollHealthcheck,
   healthcheckPath = '/healthz',
+  adminToken,
+  allowedOrigins = [],
+  requireAdminAuth = true,
 } = {}) {
   if (!Preview) throw new TypeError('Preview model is required');
+  if (requireAdminAuth && !adminToken) {
+    throw new Error('adminToken is required for the control API');
+  }
 
   const app = express();
   const inFlightWakes = new Map();
 
   app.use(express.json());
   app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+
+  app.use('/api', (req, res, next) => {
+    // Direct consumers/tests may omit auth; the production `serve` command
+    // refuses to start without PRVIEW_ADMIN_TOKEN.
+    if (!adminToken) return next();
+    const authorization = req.headers.authorization || '';
+    const presented = authorization.startsWith('Bearer ')
+      ? authorization.slice('Bearer '.length)
+      : '';
+    const expected = Buffer.from(adminToken);
+    const actual = Buffer.from(presented);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      res.setHeader('WWW-Authenticate', 'Bearer');
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
     next();
   });
 

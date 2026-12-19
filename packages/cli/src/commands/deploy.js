@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { loadPreviewConfig } from '../core/config.js';
-import { generatePrCompose } from '../core/composeGen.js';
+import { generatePrCompose, getComposeProjectName } from '../core/composeGen.js';
 import {
   checkMemoryHeadroom,
   getComposeRamUsageMb,
@@ -48,7 +48,7 @@ export async function deployCommand(options) {
 
     const projectName = config.project;
     const repo = options.repo || process.env.GITHUB_REPOSITORY || projectName;
-    const composeProject = `pr-${prNumber}`;
+    const composeProject = getComposeProjectName(projectName, prNumber);
 
     // 2. Generate .prview/docker-compose.pr-<num>.yml
     const { outputPath: generatedFile, host } = generatePrCompose({
@@ -105,6 +105,9 @@ export async function deployCommand(options) {
     });
 
     // 6. Run hooks.post_deploy if configured
+    if (config.hooks?.post_deploy && (!config.security?.allow_post_deploy_hooks || !options.allowHooks)) {
+      throw new Error('post_deploy is configured but disabled. Set security.allow_post_deploy_hooks=true and use --allow-hooks only for trusted repositories.');
+    }
     if (config.hooks?.post_deploy) {
       console.log('Running post_deploy hook...');
       await runHook(config.hooks.post_deploy, composeProject, repoDir);

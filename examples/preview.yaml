@@ -1,0 +1,23 @@
+version: 1
+project: mern-demo-app
+compose_file: docker-compose.yml
+
+ingress:
+  service: client
+  port: 80
+  healthcheck_path: /healthz
+
+lifecycle:
+  idle_sleep_minutes: 30
+  max_ttl_hours: 72
+  memory_limit: "1024m"
+
+security:
+  # Keep false for external and fork PRs.
+  allow_post_deploy_hooks: false
+
+# Enable only for trusted internal repositories and pass --allow-hooks.
+# security:
+#   allow_post_deploy_hooks: true
+# hooks:
+#   post_deploy: "docker compose -p {{project}} exec -T server npm run db:seed"

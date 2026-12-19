@@ -8,10 +8,13 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
+  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem('prview-admin-token') || '');
+
+  const requestHeaders = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
 
   const fetchPreviews = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/previews?all=${showDestroyed}`);
+      const res = await fetch(`${API_BASE}/api/previews?all=${showDestroyed}`, { headers: requestHeaders });
       if (!res.ok) throw new Error(`API returned HTTP ${res.status}`);
       const data = await res.json();
       setPreviews(data.previews || []);
@@ -21,7 +24,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [showDestroyed]);
+  }, [showDestroyed, adminToken]);
 
   useEffect(() => {
     fetchPreviews();
@@ -32,7 +35,7 @@ export default function App() {
   async function handleWake(id) {
     setBusyId(id);
     try {
-      const res = await fetch(`${API_BASE}/api/previews/${id}/wake`, { method: 'POST' });
+      const res = await fetch(`${API_BASE}/api/previews/${id}/wake`, { method: 'POST', headers: requestHeaders });
       if (!res.ok) throw new Error(`Wake failed (${res.status})`);
       await fetchPreviews();
     } catch (err) {
@@ -45,7 +48,7 @@ export default function App() {
   async function handleDestroy(id) {
     setBusyId(id);
     try {
-      const res = await fetch(`${API_BASE}/api/previews/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/api/previews/${id}`, { method: 'DELETE', headers: requestHeaders });
       if (!res.ok) throw new Error(`Destroy failed (${res.status})`);
       await fetchPreviews();
     } catch (err) {
@@ -69,6 +72,18 @@ export default function App() {
           <div className="subtitle">Self-hosted ephemeral Pull-Request environments</div>
         </div>
         <div className="controls">
+          <label>
+            Admin token{' '}
+            <input
+              type="password"
+              value={adminToken}
+              onChange={(e) => {
+                setAdminToken(e.target.value);
+                sessionStorage.setItem('prview-admin-token', e.target.value);
+              }}
+              placeholder="PRVIEW_ADMIN_TOKEN"
+            />
+          </label>
           <label>
             <input
               type="checkbox"

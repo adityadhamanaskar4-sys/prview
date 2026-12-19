@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { loadPreviewConfig } from '../src/core/config.js';
-import { generatePrCompose } from '../src/core/composeGen.js';
+import { generatePrCompose, getComposeProjectName } from '../src/core/composeGen.js';
 
 function makeTempRepo(previewYaml, composeObj) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prview-test-'));
@@ -98,5 +98,38 @@ ingress:
   );
   assert.equal(generated.networks['proxy-net'].external, true);
 
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('getComposeProjectName isolates identical PR numbers across projects', () => {
+  assert.equal(getComposeProjectName('frontend', 42), 'prview-frontend-pr-42');
+  assert.notEqual(getComposeProjectName('frontend', 42), getComposeProjectName('backend', 42));
+});
+
+test('generatePrCompose rejects host escape Compose settings', () => {
+  const dir = makeTempRepo(
+    `
+version: 1
+project: unsafe-demo
+ingress:
+  service: client
+  port: 80
+`,
+    {
+      services: {
+        client: {
+          image: 'nginx:latest',
+          privileged: true,
+          volumes: ['/var/run/docker.sock:/var/run/docker.sock'],
+        },
+      },
+    }
+  );
+
+  const config = loadPreviewConfig(dir);
+  assert.throws(
+    () => generatePrCompose({ repoDir: dir, config, prNumber: 1 }),
+    /unsupported isolation-sensitive field|absolute host path or Docker socket/,
+  );
   fs.rmSync(dir, { recursive: true, force: true });
 });

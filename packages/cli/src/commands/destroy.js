@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { loadPreviewConfig } from '../core/config.js';
+import { getComposeProjectName } from '../core/composeGen.js';
 import { runCompose } from '../core/dockerRunner.js';
 import { upsertPrComment } from '../core/githubBot.js';
 import { Preview } from '../models/Preview.js';
@@ -20,7 +21,7 @@ export async function destroyCommand(options) {
     const projectName = config.project;
 
     const preview = await Preview.findOne({ project: projectName, prNumber });
-    const composeProject = preview?.composeProject || `pr-${prNumber}`;
+    const composeProject = preview?.composeProject || getComposeProjectName(projectName, prNumber);
     const generatedFile = path.join(repoDir, '.prview', `docker-compose.pr-${prNumber}.yml`);
 
     const fileExists = await fs

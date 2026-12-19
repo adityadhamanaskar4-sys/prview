@@ -27,6 +27,7 @@ export const PreviewConfigSchema = z.object({
     .object({
       auth_mode: z.enum(['none', 'basic']).default('none'),
       require_label_for_forks: z.string().min(1).default('safe-to-preview'),
+      allow_post_deploy_hooks: z.boolean().default(false),
     })
     .prefault({}),
 
