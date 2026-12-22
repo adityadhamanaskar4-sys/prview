@@ -22,23 +22,22 @@ Developer GitHub PR ──► action/action.yml (self-hosted runner)
 
 ## Quickstart
 
-### 1. Start the Host Control Plane (Traefik + Socket Proxy + MongoDB)
-```bash
-docker network create proxy-net
-docker network create --internal socket-net
-cd infra/traefik
-\# Set these in the build-server service environment, not in the repository.
-export PRVIEW_MONGO_ROOT_USERNAME=prview_admin
-export PRVIEW_MONGO_ROOT_PASSWORD='<strong-random-password>'
-docker compose up -d
-```
-
-### 2. Install & Link the CLI
+### 1. Install & Link the CLI
 ```bash
 cd packages/cli
 npm install
+chmod +x bin/prview.js
 sudo npm link   # or `npm link` on Windows
 ```
+
+### 2. Bootstrap Credentials & Control Plane (One Command)
+```bash
+prview setup
+```
+This automatically generates strong MongoDB & admin credentials in `~/.prview/.env` and `infra/traefik/.env` (`0600`), creates `proxy-net` and `socket-net`, and starts Traefik v3, `docker-socket-proxy`, and `prview-state-db` (MongoDB 7).
+Because `prview` auto-loads `~/.prview/.env` on startup, interactive shells, `cron`, and GitHub Actions (`bash --noprofile --norc`) all pick up `PRVIEW_MONGO_URI` and `PRVIEW_ADMIN_TOKEN` automatically.
+
+> Pass `--skip-docker` to write `.env` files only, or `--force` to rotate credentials.
 
 ### 3. Add `preview.yaml` to Your Target Repository
 ```yaml
@@ -76,7 +75,8 @@ prview ls
 prview reap --log-path infra/traefik/logs/access.log
 
 # Start the wake-on-request proxy & dashboard REST API (port 3001)
-PRVIEW_ADMIN_TOKEN="change-this" prview serve --port 3001 --bind <private-host-ip>
+# Uses PRVIEW_ADMIN_TOKEN from ~/.prview/.env automatically
+prview serve --port 3001 --bind <private-host-ip>
 
 # Tear down a preview
 prview destroy --pr 42 --dir /path/to/repo

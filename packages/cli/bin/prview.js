@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadPreviewConfig } from '../src/core/config.js';
 import { generatePrCompose } from '../src/core/composeGen.js';
 import { deployCommand } from '../src/commands/deploy.js';
@@ -9,9 +10,15 @@ import { lsCommand } from '../src/commands/ls.js';
 import { commentCommand } from '../src/commands/comment.js';
 import { reapCommand } from '../src/commands/reap.js';
 import { serveCommand } from '../src/commands/serve.js';
+import { setupCommand } from '../src/commands/setup.js';
 import { DEFAULT_ACCESS_LOG, DEFAULT_IDLE_MINUTES } from '../src/core/reaper.js';
+import { loadPrviewEnv } from '../src/core/env.js';
+
+loadPrviewEnv();
 
 const program = new Command();
+const cliDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const defaultInfraDir = path.resolve(cliDir, '../../infra/traefik');
 
 program
   .name('prview')
@@ -105,6 +112,17 @@ program
   .option('--healthcheck-path <path>', 'Healthcheck path to poll when waking previews', '/healthz')
   .action(async (opts) => {
     await serveCommand(opts);
+  });
+
+program
+  .command('setup')
+  .description('Set up preview infrastructure')
+  .option('--infra-dir <path>', 'Infrastructure directory', defaultInfraDir)
+  .option('--mongo-port <port>', 'MongoDB port', '27017')
+  .option('--force', 'Overwrite existing .env credentials', false)
+  .option('--skip-docker', 'Write .env files only', false)
+  .action(async (opts) => {
+    await setupCommand(opts);
   });
 
 program.parseAsync(process.argv).catch((err) => {
