@@ -139,9 +139,10 @@ function validateExternalNetworks(compose) {
  * @param {import('./config.js').PreviewConfigSchema['_output']} params.config
  * @param {number|string} params.prNumber
  * @param {string} [params.domain]
+ * @param {string} [params.basicAuthUsers]
  * @returns {{ outputPath: string, host: string, composeYaml: string }}
  */
-export function generatePrCompose({ repoDir, config, prNumber, domain }) {
+export function generatePrCompose({ repoDir, config, prNumber, domain, basicAuthUsers }) {
   const composePath = path.resolve(repoDir, config.compose_file);
   if (!fs.existsSync(composePath)) {
     throw new Error(`Compose file not found: ${composePath}`);
@@ -169,6 +170,13 @@ export function generatePrCompose({ repoDir, config, prNumber, domain }) {
 
   const routerName = `prview-${config.project}-pr-${prNumber}`;
   const cloned = structuredClone(compose);
+  const memoryLimit = config.lifecycle?.memory_limit;
+  const authMode = config.security?.auth_mode || 'none';
+  const effectiveBasicAuthUsers = basicAuthUsers ?? process.env.PRVIEW_BASIC_AUTH_USERS;
+
+  if (authMode === 'basic' && !effectiveBasicAuthUsers) {
+    throw new Error('security.auth_mode is "basic" but PRVIEW_BASIC_AUTH_USERS is not set');
+  }
 
   for (const [serviceName, serviceDef] of Object.entries(cloned.services)) {
     if (!serviceDef || typeof serviceDef !== 'object') continue;
@@ -179,15 +187,27 @@ export function generatePrCompose({ repoDir, config, prNumber, domain }) {
     delete serviceDef.ports;
     delete serviceDef.container_name;
 
+    if (memoryLimit && !serviceDef.mem_limit) {
+      serviceDef.mem_limit = memoryLimit;
+    }
+
     if (serviceName === ingressName) {
       serviceDef.networks = mergeServiceNetworks(serviceDef.networks, ['default', PROXY_NETWORK]);
-      serviceDef.labels = mergeLabels(serviceDef.labels, {
+      const traefikLabels = {
         'traefik.enable': 'true',
         'traefik.docker.network': PROXY_NETWORK,
         [`traefik.http.routers.${routerName}.rule`]: `Host(\`${host}\`)`,
         [`traefik.http.routers.${routerName}.entrypoints`]: 'web',
         [`traefik.http.services.${routerName}.loadbalancer.server.port`]: String(config.ingress.port),
-      });
+      };
+
+      if (authMode === 'basic') {
+        const middlewareName = `${routerName}-auth`;
+        traefikLabels[`traefik.http.middlewares.${middlewareName}.basicauth.users`] = effectiveBasicAuthUsers;
+        traefikLabels[`traefik.http.routers.${routerName}.middlewares`] = middlewareName;
+      }
+
+      serviceDef.labels = mergeLabels(serviceDef.labels, traefikLabels);
     }
   }
 

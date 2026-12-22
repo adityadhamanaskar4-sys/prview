@@ -133,3 +133,58 @@ ingress:
   );
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('generatePrCompose enforces lifecycle.memory_limit and security.auth_mode basic', () => {
+  const dir = makeTempRepo(
+    `
+version: 1
+project: secure-demo
+ingress:
+  service: client
+  port: 80
+lifecycle:
+  memory_limit: "512m"
+security:
+  auth_mode: basic
+`,
+    {
+      services: {
+        client: { image: 'nginx:alpine' },
+        api: { image: 'node:22-alpine' },
+      },
+    }
+  );
+
+  const config = loadPreviewConfig(dir);
+  const prevUsers = process.env.PRVIEW_BASIC_AUTH_USERS;
+  delete process.env.PRVIEW_BASIC_AUTH_USERS;
+
+  try {
+    assert.throws(
+      () => generatePrCompose({ repoDir: dir, config, prNumber: 5 }),
+      /PRVIEW_BASIC_AUTH_USERS is not set/
+    );
+
+    const { composeYaml } = generatePrCompose({
+      repoDir: dir,
+      config,
+      prNumber: 5,
+      basicAuthUsers: 'admin:$apr1$test$hash',
+    });
+
+    const generated = yaml.load(composeYaml);
+    assert.equal(generated.services.client.mem_limit, '512m');
+    assert.equal(generated.services.api.mem_limit, '512m');
+    assert.equal(
+      generated.services.client.labels['traefik.http.middlewares.prview-secure-demo-pr-5-auth.basicauth.users'],
+      'admin:$apr1$test$hash'
+    );
+    assert.equal(
+      generated.services.client.labels['traefik.http.routers.prview-secure-demo-pr-5.middlewares'],
+      'prview-secure-demo-pr-5-auth'
+    );
+  } finally {
+    if (prevUsers !== undefined) process.env.PRVIEW_BASIC_AUTH_USERS = prevUsers;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -99,3 +99,4 @@ def build(filename, source_files, title):
 
 build("PRView-Project-Guide.pdf", ["docs/PRVIEW_GUIDE.md"], "PRView Project Guide")
 build("PRView-Security-Operations.pdf", ["docs/SECURITY.md", "docs/OPERATIONS.md"], "PRView Security and Operations")
+build("PRView-Global-Access.pdf", ["docs/GLOBAL_ACCESS.md"], "PRView Global Access Guide")

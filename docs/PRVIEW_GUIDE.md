@@ -59,7 +59,7 @@ Any deployment failure -> FAILED
 
 PRView treats PR source code as untrusted. The preview host must be a dedicated build VM with no production credentials.
 
-The Compose generator rejects common host-escape settings, including privileged mode, host namespaces, added capabilities, devices, Docker socket mounts, host-gateway mappings, absolute host mounts, and unauthorized external networks. It also strips PR-defined Traefik labels and ensures relative mounts stay inside the repository.
+The Compose generator rejects common host-escape settings, including privileged mode, host namespaces, added capabilities, devices, Docker socket mounts, host-gateway mappings, absolute host mounts, and unauthorized external networks. It also strips PR-defined Traefik labels, enforces `lifecycle.memory_limit` (`mem_limit`), supports optional `security.auth_mode: basic` (via `PRVIEW_BASIC_AUTH_USERS`), and ensures relative mounts stay inside the repository.
 
 The GitHub token is removed from Docker Compose and shell-hook child environments. Post-deploy hooks are disabled unless both the repository configuration and CLI flag explicitly enable them.
 
@@ -70,30 +70,20 @@ This is defense in depth, not a complete container sandbox. Recreate the VM regu
 Install Docker, Node.js 20 or newer, and Git on a dedicated build VM.
 
 ```bash
-docker network create proxy-net
-docker network create --internal socket-net
-
-export PRVIEW_MONGO_ROOT_USERNAME=prview_admin
-export PRVIEW_MONGO_ROOT_PASSWORD='<random-password>'
-
-cd infra/traefik
-docker compose up -d
-
-cd ../../packages/cli
+cd packages/cli
 npm ci
-npm link
+chmod +x bin/prview.js
+sudo npm link   # or `npm link` on Windows
+
+# Generates .env files (0600), creates networks, and starts Traefik + MongoDB
+prview setup
 ```
 
-Set the authenticated MongoDB URI for CLI commands:
-
-```bash
-export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27017/prview?authSource=admin'
-```
+`prview` automatically loads `~/.prview/.env` at startup, so `PRVIEW_MONGO_URI` and `PRVIEW_ADMIN_TOKEN` are available across interactive shells, `cron`, and GitHub Actions.
 
 Start the control API on a private interface:
 
 ```bash
-export PRVIEW_ADMIN_TOKEN='<random-admin-token>'
 export PRVIEW_ALLOWED_ORIGINS='http://127.0.0.1:5173'
 prview serve --port 3001 --bind <private-host-ip>
 ```

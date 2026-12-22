@@ -106,6 +106,11 @@ For trusted repositories only, enable `security.allow_post_deploy_hooks` and
 pass `--allow-hooks` to `prview deploy`. Hooks are disabled by default because
 they execute repository-controlled shell commands.
 
+When `security.auth_mode: basic` is set in `preview.yaml`, set
+`PRVIEW_BASIC_AUTH_USERS` (Traefik `htpasswd` format, e.g. `admin:$apr1$...`)
+in `~/.prview/.env` or the runner environment. Each service also receives
+`mem_limit` from `lifecycle.memory_limit`.
+
 ## Tests
 ```bash
 npm --prefix packages/cli test
@@ -116,6 +121,8 @@ npm --prefix packages/cli test
 - [Project guide](docs/PRVIEW_GUIDE.md)
 - [Security guide](docs/SECURITY.md)
 - [Operations runbook](docs/OPERATIONS.md)
+- [Global access guide](docs/GLOBAL_ACCESS.md)
 - [Sample preview.yaml](examples/preview.yaml)
 - [Sample GitHub workflow](examples/prview.yaml)
 - [PDF documentation](output/pdf/PRView-Project-Guide.pdf)
+- [Global Access PDF](output/pdf/PRView-Global-Access.pdf)

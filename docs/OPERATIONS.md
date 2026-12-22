@@ -3,21 +3,14 @@
 ## Start infrastructure
 
 ```bash
-docker network create proxy-net 2>/dev/null || true
-docker network create --internal socket-net 2>/dev/null || true
-
-export PRVIEW_MONGO_ROOT_USERNAME=prview_admin
-export PRVIEW_MONGO_ROOT_PASSWORD='<random-password>'
-
-cd infra/traefik
-docker compose up -d
+# Generates .env files (0600), creates networks, and starts Traefik + MongoDB
+prview setup
 ```
 
 ## Start control service
 
 ```bash
-export PRVIEW_MONGO_URI='mongodb://prview_admin:<password>@127.0.0.1:27017/prview?authSource=admin'
-export PRVIEW_ADMIN_TOKEN='<random-token>'
+# PRVIEW_MONGO_URI and PRVIEW_ADMIN_TOKEN are auto-loaded from ~/.prview/.env
 export PRVIEW_ALLOWED_ORIGINS='http://127.0.0.1:5173'
 
 prview serve --port 3001 --bind <private-host-ip>

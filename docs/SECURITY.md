@@ -10,6 +10,8 @@ Do not run PRView on a host that contains production Docker workloads, cloud cre
 
 - Unique Compose project names per repository and PR.
 - Generated preview routing labels replace PR-provided Traefik labels.
+- Per-service memory caps enforced via `lifecycle.memory_limit` (`mem_limit`).
+- Optional Traefik Basic Auth gate via `security.auth_mode: basic` and `PRVIEW_BASIC_AUTH_USERS`.
 - Host escape Compose settings are rejected.
 - Repository-relative mounts cannot escape the repository root.
 - Docker socket mounts are rejected.
@@ -28,7 +30,7 @@ The public wake endpoint can be abused to repeatedly start previews. Add firewal
 
 ## Secrets
 
-Store secrets only in the host service manager, secret store, or GitHub Actions secrets. Never commit them to `preview.yaml`, Compose files, `.env` files, documentation, or generated artifacts.
+Store secrets only in `~/.prview/.env` (created with `0600` permissions by `prview setup`), `infra/traefik/.env`, the host service manager, or GitHub Actions secrets. Never commit them to `preview.yaml`, Compose files, tracked `.env` files, documentation, or generated artifacts.
 
 Required operational secrets:
 
@@ -37,6 +39,7 @@ PRVIEW_MONGO_ROOT_USERNAME
 PRVIEW_MONGO_ROOT_PASSWORD
 PRVIEW_MONGO_URI
 PRVIEW_ADMIN_TOKEN
+PRVIEW_BASIC_AUTH_USERS (required only when security.auth_mode: basic)
 GITHUB_TOKEN (only for GitHub comment operations)
 ```
 
